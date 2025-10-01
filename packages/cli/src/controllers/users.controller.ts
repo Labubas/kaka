@@ -1,6 +1,8 @@
 import {
 	RoleChangeRequestDto,
 	SettingsUpdateRequestDto,
+	userAdminSchema,
+	userMemberSchema,
 	UsersListFilterDto,
 	usersListSchema,
 } from '@n8n/api-types';
@@ -74,6 +76,7 @@ export class UsersController {
 	private removeSupplementaryFields(
 		publicUsers: Array<Partial<PublicUser>>,
 		listQueryOptions: UsersListFilterDto,
+		currentUser: User,
 	) {
 		const { select } = listQueryOptions;
 
@@ -93,7 +96,14 @@ export class UsersController {
 			}
 		}
 
-		return publicUsers;
+		const usersSeesAllDetails = hasGlobalScope(currentUser, 'user:create');
+		return publicUsers.map((user) => {
+			if (usersSeesAllDetails || user.id === currentUser.id) {
+				return userAdminSchema.parse(user);
+			} else {
+				return userMemberSchema.parse(user);
+			}
+		});
 	}
 
 	@Get('/')
@@ -133,7 +143,7 @@ export class UsersController {
 
 		return usersListSchema.parse({
 			count,
-			items: this.removeSupplementaryFields(publicUsers, listQueryOptions),
+			items: this.removeSupplementaryFields(publicUsers, listQueryOptions, req.user),
 		});
 	}
 
