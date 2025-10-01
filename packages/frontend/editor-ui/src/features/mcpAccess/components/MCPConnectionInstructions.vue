@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useI18n } from '@n8n/i18n';
+import type { ApiKey } from '@n8n/api-types';
+import { useMCPStore } from '@/features/mcpAccess/mcp.store';
 
 const MCP_ENDPOINT = 'mcp-access/http';
 // TODO: Update once docs page is ready
@@ -9,12 +11,15 @@ const DOCS_URL = 'https://docs.n8n.io/';
 
 type Props = {
 	baseUrl: string;
+	apiKey: ApiKey;
 };
 
 const props = defineProps<Props>();
 
 const { copy, copied, isSupported } = useClipboard();
 const i18n = useI18n();
+
+const mcpStore = useMCPStore();
 
 // mcp.json value that's to be copied
 const connectionString = computed(() => {
@@ -45,6 +50,15 @@ const connectionCode = computed(() => {
 const fullServerUrl = computed(() => {
 	return props.baseUrl + MCP_ENDPOINT;
 });
+
+const redactedKey = computed(() => {
+	return props.apiKey.apiKey.includes('******');
+});
+
+const refreshApiKey = async () => {
+	// TODO: Handle errors and loading
+	await mcpStore.generateNewApiKey();
+};
 </script>
 
 <template>
@@ -78,10 +92,33 @@ const fullServerUrl = computed(() => {
 			<li>
 				<div :class="$style.item">
 					<span :class="$style.label">
-						{{ i18n.baseText('settings.mcp.instructions.apiKey.part1') }}
-						<N8nLink to="/settings/api">{{ i18n.baseText('generic.apiKey') }}</N8nLink
-						>.
-						{{ i18n.baseText('settings.mcp.instructions.apiKey.part2') }}
+						{{ i18n.baseText('settings.mcp.instructions.apiKey.label') }}:
+					</span>
+					<span
+						:class="{
+							[$style.url]: true,
+							[$style['api-key']]: true,
+							[$style['redacted-key']]: redactedKey,
+						}"
+					>
+						<code>{{ props.apiKey.apiKey }}</code>
+						<div>
+							<N8nButton
+								type="tertiary"
+								icon="refresh"
+								:square="true"
+								:class="$style['copy-url-button']"
+								@click="refreshApiKey"
+							/>
+							<N8nButton
+								v-if="isSupported && !redactedKey"
+								type="tertiary"
+								:icon="copied ? 'check' : 'copy'"
+								:square="true"
+								:class="$style['copy-url-button']"
+								@click="copy(props.apiKey.apiKey)"
+							/>
+						</div>
 					</span>
 				</div>
 			</li>
@@ -157,6 +194,23 @@ const fullServerUrl = computed(() => {
 			display: block;
 			word-wrap: break-word;
 			margin-top: var(--spacing-2xs);
+		}
+	}
+
+	.api-key {
+		code {
+			width: 300px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			direction: rtl;
+		}
+
+		&.redacted-key {
+			code {
+				direction: ltr;
+				white-space: normal;
+			}
 		}
 	}
 }
